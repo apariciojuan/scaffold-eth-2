@@ -1,0 +1,55 @@
+services:
+  chain:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: chain
+    ports:
+      - "${HARDHAT_PORT:-8545}:8545"
+    volumes:
+      - ./data/hardhat/cache:/app/packages/hardhat/cache
+      - ./data/hardhat/artifacts:/app/packages/hardhat/artifacts
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- --post-data='{\"jsonrpc\":\"2.0\",\"method\":\"eth_blockNumber\",\"params\":[],\"id\":1}' --header='Content-Type:application/json' http://127.0.0.1:8545 > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+    restart: unless-stopped
+
+  deployer:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: deployer
+    volumes:
+      - ./data/hardhat/cache:/app/packages/hardhat/cache
+      - ./data/hardhat/artifacts:/app/packages/hardhat/artifacts
+      - ./data/hardhat/deployments:/app/packages/hardhat/deployments
+      - ./data/hardhat/typechain-types:/app/packages/hardhat/typechain-types
+      - ./data/nextjs/contracts:/app/packages/nextjs/contracts
+    environment:
+      - ALCHEMY_API_KEY=${ALCHEMY_API_KEY:-}
+      - ETHERSCAN_V2_API_KEY=${ETHERSCAN_V2_API_KEY:-}
+      - DEPLOYER_PRIVATE_KEY_ENCRYPTED=${DEPLOYER_PRIVATE_KEY_ENCRYPTED:-}
+    network_mode: "service:chain"
+    depends_on:
+      chain:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    volumes:
+      - ./data/nextjs/contracts:/app/packages/nextjs/contracts
+    environment:
+      - NEXT_PUBLIC_ALCHEMY_API_KEY=${NEXT_PUBLIC_ALCHEMY_API_KEY:-}
+      - NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID=${NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID:-}
+    depends_on:
+      deployer:
+        condition: service_completed_successfully
+    restart: unless-stopped

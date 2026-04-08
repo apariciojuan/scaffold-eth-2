@@ -1,0 +1,10 @@
+node_modules
+.next
+.git
+*.md
+!package.json
+docker/data
+packages/hardhat/artifacts
+packages/hardhat/cache
+packages/hardhat/typechain-types
+packages/nextjs/.next
